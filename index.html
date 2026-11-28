@@ -159,7 +159,7 @@
     .couple-stage {
       --stage-h: min(330px, 78vw);   /* ارتفاع صحنه */
       --t: 1;                        /* ۰ = کنار هم، ۱ = حداکثر فاصله */
-      --max: 0px;                    /* حداکثر جابه‌جایی هر نفر (با جاوااسکریپت محاسبه می‌شود) */
+      /* --g-x, --g-max, --b-x, --b-max: جای عروس و داماد (با جاوااسکریپت و از روی عرض واقعی عکس‌ها محاسبه می‌شود) */
       position: relative; width: 100%; height: var(--stage-h);
     }
     .couple-stage::before {
@@ -173,18 +173,21 @@
       transition: opacity 1.2s ease, transform 2.6s cubic-bezier(.22,.7,.2,1);
       will-change: transform, opacity;
     }
-    /* اندازه و جای هر تصویر نسبت به قاب مشترک (۵۶۱ پیکسل ارتفاع تصویر اصلی) */
-    .couple-a-groom, .couple-a-bride { height: calc(var(--stage-h) * 540 / 561); top: calc(var(--stage-h) * 5 / 561); }
-    .couple-b { height: calc(var(--stage-h) * 521 / 561); top: calc(var(--stage-h) * 11 / 561); }
-    .couple-c { height: var(--stage-h); top: 0; }
-    .couple-a-groom { transform: translateX(calc(-50% - var(--t) * var(--max))); }
-    .couple-a-bride { transform: translateX(calc(-50% + var(--t) * var(--max))); }
+    /* اندازهٔ هر تصویر نسبت به ارتفاع صحنه (--stage-h). عرض هر تصویر خودکار و از نسبت واقعی خودش محاسبه می‌شود.
+       اگر عکس‌ها را عوض کردی، فقط همین چند عدد (و بلوک COUPLE در جاوااسکریپت) را تنظیم کن.
+       اعداد: ارتفاع تصویر ÷ ارتفاع صحنه  |  bottom: فضای خالی پایین تصویر (تا پاها دقیقاً روی یک خط بایستند) */
+    .couple-a-groom { left: 0; height: calc(var(--stage-h) * .8015); bottom: calc(var(--stage-h) * -.0071);
+                      transform: translateX(calc(var(--g-x, 0px) - var(--t) * var(--g-max, 0px))); }
+    .couple-a-bride { left: 0; height: calc(var(--stage-h) * .7474); bottom: calc(var(--stage-h) * -.0099);
+                      transform: translateX(calc(var(--b-x, 0px) + var(--t) * var(--b-max, 0px))); }
+    .couple-b { height: calc(var(--stage-h) * .80);   bottom: calc(var(--stage-h) * -.0123); }
+    .couple-c { height: calc(var(--stage-h) * .822);  bottom: calc(var(--stage-h) * -.0365); }
     .couple-stage[data-pose="A"] .couple-a-groom,
     .couple-stage[data-pose="A"] .couple-a-bride,
     .couple-stage[data-pose="B"] .couple-b,
     .couple-stage[data-pose="C"] .couple-c { opacity: 1; }
     .couple-heart {
-      position: absolute; z-index: 2; top: 1%; left: 51%; transform: translateX(-50%) scale(.7);
+      position: absolute; z-index: 2; top: 13%; left: 51%; transform: translateX(-50%) scale(.7);
       color: var(--gold); font: 24px/1 Georgia, serif; opacity: 0; pointer-events: none;
       text-shadow: 0 2px 12px rgba(181,154,108,.28);
       transition: opacity 1.2s ease .9s, transform 1.2s cubic-bezier(.2,.8,.2,1) .9s;
@@ -784,7 +787,7 @@
             <h2 class="section-title">قرار عاشقانه ما</h2>
             <div class="date-big">26 · 09 · 1405</div>
             <div class="date-line"></div>
-            <p>جمعه، بیست‌وششم آذر ماه</p>
+            <p>پنج شنبه، بیست‌وششم آذر ماه</p>
             <p>از ساعت ۷ تا ۱۰ شب</p>
             <button class="button button-light" id="calendar" type="button" style="margin-top:20px">افزودن به تقویم <span>↗</span></button>
           </div>
@@ -985,13 +988,29 @@
         return { pose: 'A', t, text: 'هنوز دوریم، اما هر روز کمی نزدیک‌تر…' };
       }
 
-      // حداکثر جابه‌جایی: تا لبهٔ کادر (هم‌عرض شمارش معکوس)
+      /* تنظیمات جای عروس و داماد در پوز «رو‌به‌رو».
+         groomFront / brideFront: محل جلوی صورت هر کدام، به‌صورت کسری از عرض عکس خودش (۰ = لبهٔ چپ، ۱ = لبهٔ راست)
+         gap: فاصلهٔ صورت‌ها در روز ۲ مانده به مراسم، به‌صورت کسری از ارتفاع صحنه */
+      const COUPLE = { groomFront: 0.83, brideFront: 0.281, gap: 0.09 };
+      const coupleImgs = coupleStage.querySelectorAll('.couple-img');
+      const coupleBride = coupleStage.querySelector('.couple-a-bride');
+
+      // جای دقیق هر نفر را از روی عرض واقعی عکس‌ها حساب می‌کند؛ پس با عوض شدن اندازهٔ عکس‌ها هم درست می‌ماند.
+      // در بیشترین فاصله، داماد به لبهٔ چپ و عروس به لبهٔ راست کادر (هم‌عرض شمارش معکوس) می‌رسند.
       function layoutCouple() {
-        const h = coupleGroom.getBoundingClientRect().height;
-        if (!h) return;
-        const frameW = h * 386 / 540;                       // عرض قاب پوز «رو‌به‌رو»
-        const max = Math.max(0, (coupleStage.clientWidth - frameW) / 2);
-        coupleStage.style.setProperty('--max', max.toFixed(1) + 'px');
+        const gW = coupleGroom.getBoundingClientRect().width;
+        const bW = coupleBride.getBoundingClientRect().width;
+        const W = coupleStage.clientWidth, H = coupleStage.clientHeight;
+        if (!gW || !bW || !W) return;
+        const gap = COUPLE.gap * H;
+        const total = COUPLE.groomFront * gW + gap + bW * (1 - COUPLE.brideFront);
+        const gx = (W - total) / 2;                                              // لبهٔ چپ داماد در حالت کنار هم
+        const bx = gx + COUPLE.groomFront * gW + gap - COUPLE.brideFront * bW;   // لبهٔ چپ عروس در حالت کنار هم
+        const set = (k, v) => coupleStage.style.setProperty(k, v.toFixed(1) + 'px');
+        set('--g-x', gx);
+        set('--g-max', Math.max(0, gx));
+        set('--b-x', bx);
+        set('--b-max', Math.max(0, W - (bx + bW)));
       }
 
       function updateCouple(animate) {
@@ -1028,6 +1047,7 @@
         updateCouple(true);
       }
       layoutCouple();
+      coupleImgs.forEach(img => { if (img.complete) layoutCouple(); else img.addEventListener('load', layoutCouple); });
       window.addEventListener('resize', layoutCouple);
       if ('IntersectionObserver' in window) {
         const io = new IntersectionObserver(entries => {
